@@ -4,8 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//go:generate -command counterfeiter go run github.com/maxbrunsfeld/counterfeiter/v6
-//go:generate counterfeiter -o mocks/mocked_wrapper.go --fake-name Wrapper . Wrapper
+//go:generate go tool counterfeiter -o mocks/mocked_wrapper.go --fake-name Wrapper . Wrapper
 
 package config
 
@@ -330,12 +329,10 @@ func (w *wrapper) replaceLocked(to Configuration) (Waiter, error) {
 
 func (w *wrapper) notifyListeners(from, to Configuration) Waiter {
 	wg := new(sync.WaitGroup)
-	wg.Add(len(w.subs))
 	for _, sub := range w.subs {
-		go func(committer Committer) {
-			w.notifyListener(committer, from, to)
-			wg.Done()
-		}(sub)
+		wg.Go(func() {
+			w.notifyListener(sub, from, to)
+		})
 	}
 	return wg
 }

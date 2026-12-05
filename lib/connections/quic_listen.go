@@ -5,7 +5,6 @@
 // You can obtain one at http://mozilla.org/MPL/2.0/.
 
 //go:build !noquic
-// +build !noquic
 
 package connections
 
@@ -39,9 +38,9 @@ func init() {
 
 type quicListener struct {
 	svcutil.ServiceWithError
-	nat atomic.Uint64 // Holds a stun.NATType.
-
 	onAddressesChangedNotifier
+
+	nat atomic.Uint64 // Holds a stun.NATType.
 
 	uri        *url.URL
 	cfg        config.Wrapper
@@ -102,14 +101,10 @@ func (t *quicListener) serve(ctx context.Context) error {
 	}
 	defer udpConn.Close()
 
-	tracer := &writeTrackingTracer{}
-	quicTransport := &quic.Transport{
-		Conn:   udpConn,
-		Tracer: tracer.loggingTracer(),
-	}
+	quicTransport := &quic.Transport{Conn: udpConn}
 	defer quicTransport.Close()
 
-	svc := stun.New(t.cfg, t, &transportPacketConn{tran: quicTransport}, tracer)
+	svc := stun.New(t.cfg, t, &transportPacketConn{tran: quicTransport})
 	stunCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go svc.Serve(stunCtx)

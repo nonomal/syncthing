@@ -337,23 +337,20 @@ func BenchmarkConnections(b *testing.B) {
 						b.ResetTimer()
 						for i := 0; i < b.N; i++ {
 							var wg sync.WaitGroup
-							wg.Add(2)
 							errC := make(chan error, 2)
-							go func() {
+							wg.Go(func() {
 								if _, err := client.Write(data); err != nil {
 									errC <- err
 									return
 								}
-								wg.Done()
-							}()
-							go func() {
+							})
+							wg.Go(func() {
 								if _, err := io.ReadFull(server, data); err != nil {
 									errC <- err
 									return
 								}
 								total += sz
-								wg.Done()
-							}()
+							})
 							wg.Wait()
 							close(errC)
 							err := <-errC
@@ -404,7 +401,7 @@ func TestConnectionEstablishment(t *testing.T) {
 	}
 }
 
-func withConnectionPair(b interface{ Fatal(...interface{}) }, connUri string, h func(client, server internalConn)) {
+func withConnectionPair(b interface{ Fatal(...any) }, connUri string, h func(client, server internalConn)) {
 	// Root of the service tree.
 	supervisor := suture.New("main", suture.Spec{
 		PassThroughPanics: true,
@@ -497,7 +494,7 @@ func withConnectionPair(b interface{ Fatal(...interface{}) }, connUri string, h 
 	_ = serverConn.Close()
 }
 
-func mustGetCert(b interface{ Fatal(...interface{}) }) tls.Certificate {
+func mustGetCert(b interface{ Fatal(...any) }) tls.Certificate {
 	cert, err := tlsutil.NewCertificateInMemory("bench", 10)
 	if err != nil {
 		b.Fatal(err)

@@ -82,7 +82,7 @@ func TestStopAfterBrokenConfig(t *testing.T) {
 	}
 	w := config.Wrap("/dev/null", cfg, protocol.LocalDeviceID, events.NoopLogger)
 
-	mdb, err := sqlite.OpenTemp()
+	mdb, err := sqlite.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,7 +433,6 @@ func TestAPIServiceRequests(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.URL, func(t *testing.T) {
 			t.Parallel()
 			testHTTPRequest(t, baseURL, tc, testAPIKey)
@@ -571,7 +570,7 @@ func httpPost(url string, body map[string]string, cookies []*http.Cookie, t *tes
 }
 
 func TestHTTPLogin(t *testing.T) {
-	t.Parallel()
+	// This test intentionally does not use t.Parallel()
 
 	httpGetBasicAuth := func(url string, username string, password string) *http.Response {
 		t.Helper()
@@ -602,7 +601,6 @@ func TestHTTPLogin(t *testing.T) {
 
 		t.Run(fmt.Sprintf("%d path", expectedOkStatus), func(t *testing.T) {
 			t.Run("no auth is rejected", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "", "")
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Unexpected non-%d return code %d for unauthed request", expectedFailStatus, resp.StatusCode)
@@ -613,7 +611,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("incorrect password is rejected", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "üser", "rksmrgs")
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Unexpected non-%d return code %d for incorrect password", expectedFailStatus, resp.StatusCode)
@@ -624,7 +621,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("incorrect username is rejected", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "user", "räksmörgås") // string literals in Go source code are in UTF-8
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Unexpected non-%d return code %d for incorrect username", expectedFailStatus, resp.StatusCode)
@@ -635,7 +631,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("UTF-8 auth works", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "üser", "räksmörgås") // string literals in Go source code are in UTF-8
 				if resp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for authed request (UTF-8)", expectedOkStatus, resp.StatusCode)
@@ -646,7 +641,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("Logout removes the session cookie", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "üser", "räksmörgås") // string literals in Go source code are in UTF-8
 				if resp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for authed request (UTF-8)", expectedOkStatus, resp.StatusCode)
@@ -661,7 +655,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("Session cookie is invalid after logout", func(t *testing.T) {
-				t.Parallel()
 				loginResp := httpGetBasicAuth(url, "üser", "räksmörgås") // string literals in Go source code are in UTF-8
 				if loginResp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for authed request (UTF-8)", expectedOkStatus, loginResp.StatusCode)
@@ -683,7 +676,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("ISO-8859-1 auth works", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetBasicAuth(url, "\xfcser", "r\xe4ksm\xf6rg\xe5s") // escaped ISO-8859-1
 				if resp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for authed request (ISO-8859-1)", expectedOkStatus, resp.StatusCode)
@@ -694,7 +686,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("bad X-API-Key is rejected", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetXapikey(url, testAPIKey+"X")
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Unexpected non-%d return code %d for bad API key", expectedFailStatus, resp.StatusCode)
@@ -705,7 +696,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("good X-API-Key is accepted", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetXapikey(url, testAPIKey)
 				if resp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for API key", expectedOkStatus, resp.StatusCode)
@@ -716,7 +706,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("bad Bearer is rejected", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetAuthorizationBearer(url, testAPIKey+"X")
 				if resp.StatusCode != expectedFailStatus {
 					t.Errorf("Unexpected non-%d return code %d for bad Authorization: Bearer", expectedFailStatus, resp.StatusCode)
@@ -727,7 +716,6 @@ func TestHTTPLogin(t *testing.T) {
 			})
 
 			t.Run("good Bearer is accepted", func(t *testing.T) {
-				t.Parallel()
 				resp := httpGetAuthorizationBearer(url, testAPIKey)
 				if resp.StatusCode != expectedOkStatus {
 					t.Errorf("Unexpected non-%d return code %d for Authorization: Bearer", expectedOkStatus, resp.StatusCode)
@@ -748,8 +736,6 @@ func TestHTTPLogin(t *testing.T) {
 	testWith(false, http.StatusNotFound, http.StatusForbidden, "/any-path/that/does/nooooooot/match-any/noauth-pattern")
 
 	t.Run("Password change invalidates old and enables new password", func(t *testing.T) {
-		t.Parallel()
-
 		// This test needs a longer-than-default shutdown timeout to finish saving
 		// config changes when running on GitHub Actions
 		shutdownTimeout := time.Second
@@ -786,8 +772,6 @@ func TestHTTPLogin(t *testing.T) {
 		newPassword := "123!asdF"
 
 		t.Run("when done via /rest/config", func(t *testing.T) {
-			t.Parallel()
-
 			w := initConfig(initialPassword, t)
 			{
 				baseURL := startHTTPWithShutdownTimeout(t, w, shutdownTimeout)
@@ -820,8 +804,6 @@ func TestHTTPLogin(t *testing.T) {
 		})
 
 		t.Run("when done via /rest/config/gui", func(t *testing.T) {
-			t.Parallel()
-
 			w := initConfig(initialPassword, t)
 			{
 				baseURL := startHTTPWithShutdownTimeout(t, w, shutdownTimeout)
@@ -888,7 +870,7 @@ func TestHtmlFormLogin(t *testing.T) {
 				t.Errorf("Unexpected non-200 return code %d at %s", resp.StatusCode, noAuthPath)
 			}
 			if hasSessionCookie(resp.Cookies()) {
-				t.Errorf("Unexpected session cookie at " + noAuthPath)
+				t.Errorf("Unexpected session cookie at %s", noAuthPath)
 			}
 		})
 	}
@@ -997,6 +979,103 @@ func TestHtmlFormLogin(t *testing.T) {
 	})
 }
 
+func TestTokenLogin(t *testing.T) {
+	t.Parallel()
+
+	cfg := newMockedConfig()
+	cfg.GUIReturns(config.GUIConfiguration{
+		User:                "üser",
+		Password:            "$2a$10$IdIZTxTg/dCNuNEGlmLynOjqg4B1FvDKuIV5e0BB3pnWVHNb8.GSq", // bcrypt of "räksmörgås" in UTF-8
+		APIKey:              testAPIKey,
+		SendBasicAuthPrompt: false,
+	})
+	baseURL := startHTTP(t, cfg)
+
+	acquireToken := func() string {
+		resp := httpRequest(http.MethodPost, baseURL+"/rest/auth/logintoken", nil, "", "", testAPIKey, "", "", "", nil, t)
+		var body map[string]string
+
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Errorf("Unexpected json decoding failure %v", err)
+		}
+		return body["token"]
+	}
+
+	tryLoadWithToken := func(token string) *http.Response {
+		client := http.Client{
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+		req, err := http.NewRequest(http.MethodGet, baseURL+"/?token="+token, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !(resp.StatusCode >= 300 && resp.StatusCode <= 399) {
+			t.Errorf("Expected redirect, got %+v", resp)
+		}
+		if resp.Header.Get("Location") != "/" {
+			t.Errorf("Expected redirect to /, got %+v", resp)
+		}
+		return resp
+	}
+
+	t.Run("Invalid token is redirected away without logging in", func(t *testing.T) {
+		t.Parallel()
+
+		resp := tryLoadWithToken("aaaaaaa")
+		if hasSessionCookie(resp.Cookies()) {
+			t.Errorf("Unexpected session cookie for invalid token")
+		}
+	})
+
+	t.Run("Token auth works", func(t *testing.T) {
+		t.Parallel()
+
+		token := acquireToken()
+		resp := tryLoadWithToken(token)
+		fmt.Printf("%+v\n", resp)
+		if !hasSessionCookie(resp.Cookies()) {
+			t.Errorf("Expected session cookie for valid token")
+		}
+	})
+
+	t.Run("Logout removes the session cookie", func(t *testing.T) {
+		token := acquireToken()
+		resp := tryLoadWithToken(token)
+		if !hasSessionCookie(resp.Cookies()) {
+			t.Errorf("Expected session cookie for valid token")
+		}
+
+		logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+		if !hasDeleteSessionCookie(logoutResp.Cookies()) {
+			t.Errorf("Expected session cookie to be deleted for logout request")
+		}
+	})
+
+	t.Run("Same token cannot be used twice", func(t *testing.T) {
+		token := acquireToken()
+		resp := tryLoadWithToken(token)
+		if !hasSessionCookie(resp.Cookies()) {
+			t.Errorf("Expected session cookie for valid token")
+		}
+
+		logoutResp := httpPost(baseURL+"/rest/noauth/auth/logout", nil, resp.Cookies(), t)
+		if !hasDeleteSessionCookie(logoutResp.Cookies()) {
+			t.Errorf("Expected session cookie to be deleted for logout request")
+		}
+
+		resp = tryLoadWithToken(token)
+		if hasSessionCookie(resp.Cookies()) {
+			t.Errorf("Unexpected session cookie for reused token")
+		}
+	})
+}
+
 func TestApiCache(t *testing.T) {
 	t.Parallel()
 
@@ -1049,7 +1128,7 @@ func startHTTPWithShutdownTimeout(t *testing.T, cfg config.Wrapper, shutdownTime
 
 	// Instantiate the API service
 	urService := ur.New(cfg, m, connections, false)
-	mdb, err := sqlite.OpenTemp()
+	mdb, err := sqlite.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1567,7 +1646,7 @@ func TestEventMasks(t *testing.T) {
 	cfg := newMockedConfig()
 	defSub := new(eventmocks.BufferedSubscription)
 	diskSub := new(eventmocks.BufferedSubscription)
-	mdb, err := sqlite.OpenTemp()
+	mdb, err := sqlite.Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1740,7 +1819,7 @@ func TestConfigChanges(t *testing.T) {
 		return resp
 	}
 
-	mod := func(method, path string, data interface{}) {
+	mod := func(method, path string, data any) {
 		t.Helper()
 		bs, err := json.Marshal(data)
 		if err != nil {
@@ -1779,9 +1858,10 @@ func TestConfigChanges(t *testing.T) {
 
 	folder2Path := "/rest/config/folders/folder2"
 
-	// Create a folder and add another
+	// Create a folder and add another. Give folder2 a non-default
+	// RescanIntervalS so we can verify it survives a later partial PATCH.
 	mod(http.MethodPut, "/rest/config/folders", []config.FolderConfiguration{{ID: "folder1", Path: "folder1"}})
-	mod(http.MethodPut, folder2Path, config.FolderConfiguration{ID: "folder2", Path: "folder2"})
+	mod(http.MethodPut, folder2Path, config.FolderConfiguration{ID: "folder2", Path: "folder2", RescanIntervalS: 1234})
 
 	// Check they are there
 	get("/rest/config/folders/folder1").Body.Close()
@@ -1796,8 +1876,13 @@ func TestConfigChanges(t *testing.T) {
 	if err := unmarshalTo(resp.Body, &folder); err != nil {
 		t.Fatal(err)
 	}
-	if !dev.Paused {
+	if !folder.Paused {
 		t.Error("Expected folder to be paused")
+	}
+	// A partial PATCH must not reset other (default-tagged) attributes to
+	// their default values.
+	if folder.RescanIntervalS != 1234 {
+		t.Error("Expected RescanIntervalS to be preserved as 1234, got", folder.RescanIntervalS)
 	}
 
 	// Delete folder2
@@ -1838,6 +1923,14 @@ func TestSanitizedHostname(t *testing.T) {
 		} else if res != tc.out {
 			t.Errorf("%q => %q, expected %q", tc.in, res, tc.out)
 		}
+	}
+}
+
+func TestPrometheusMetrics(t *testing.T) {
+	// We should get some form of reasonable metrics response
+	bs := prometheusMetrics()
+	if !bytes.Contains(bs, []byte("TYPE go_info gauge")) {
+		t.Error("metrics should include go_info gauge")
 	}
 }
 
